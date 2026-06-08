@@ -1,6 +1,19 @@
 // Twitch Drops Miner Web Client
 // Socket.IO and API communication
 
+function _todayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+let _dailyPtsTotal = 0;
+let _dailyPtsDate = _todayStr();
+function getDailyPoints() {
+    if (_dailyPtsDate !== _todayStr()) { _dailyPtsTotal = 0; _dailyPtsDate = _todayStr(); }
+    return _dailyPtsTotal;
+}
+function addDailyPoints(n) {
+    if (_dailyPtsDate !== _todayStr()) { _dailyPtsTotal = 0; _dailyPtsDate = _todayStr(); }
+    _dailyPtsTotal += n;
+    fetch('/api/daily-points', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ total: _dailyPtsTotal }) }).catch(() => {});
+}
+
 // Global state
 const state = {
     connected: false,
@@ -157,6 +170,11 @@ socket.on('initial_state', (data) => {
         renderWantedItems(data.wanted_items);
     }
 
+    if (data.daily_points) {
+        _dailyPtsTotal = data.daily_points.total || 0;
+        updateStats();
+    }
+
     if (data.channel_points_history) {
         Object.entries(data.channel_points_history).forEach(([login, balance]) => {
             if (!state.sessionPoints[login]) {
@@ -178,6 +196,9 @@ socket.on('channel_points_update', (data) => {
     if (!state.sessionPoints[login]) {
         state.sessionPoints[login] = { balance: 0, claimed: 0 };
     }
+    const prev = state.sessionPoints[login].balance;
+    // Track all earned points via balance diff (covers watch points + chest bonuses)
+    if (prev > 0 && balance > prev) addDailyPoints(balance - prev);
     state.sessionPoints[login].balance = balance;
     state.sessionPoints[login].claimed += claimed;
     state.sessionPoints[login].lastSeen = Date.now();
@@ -476,9 +497,8 @@ function renderDropHistory(drops) {
 
 // ==================== Stats Widget ====================
 async function updateStats() {
-    const sessionPoints = Object.values(state.sessionPoints).reduce((s, d) => s + (d.claimed || 0), 0);
     const el = document.getElementById("stat-points-session");
-    if (el) el.textContent = sessionPoints > 0 ? "+" + sessionPoints.toLocaleString() : "0";
+    if (el) el.textContent = getDailyPoints().toLocaleString();
     try {
         const resp = await fetch("/api/drops-history");
         const drops = await resp.json();
@@ -1506,62 +1526,22 @@ async function loadBotChannelConfig() {
         if (!res.ok) return;
         const data = await res.json();
         const channels = data.channels || {};
-        renderChannelList('bot-drops-list', channels.drops || [], 'drops');
-        renderChannelList('bot-points-list', channels.points || [], 'points');
+        const dropsEl = document.getElementById('bot-drops-channel');
+        const pointsEl = document.getElementById('bot-points-channel');
+        const dropsClear = document.getElementById('bot-drops-clear-btn');
+        const pointsClear = document.getElementById('bot-points-clear-btn');
+        const fmtChannels = arr => arr && arr.length ? arr.map(c => `#${c.name || c.id}`).join(', ') : null;
+        const dropsStr = fmtChannels(channels.drops);
+        const pointsStr = fmtChannels(channels.points);
+        if (dropsEl) dropsEl.textContent = dropsStr || '—';
+        if (pointsEl) pointsEl.textContent = pointsStr || '—';
+        if (dropsClear) dropsClear.style.display = dropsStr ? 'inline-block' : 'none';
+        if (pointsClear) pointsClear.style.display = pointsStr ? 'inline-block' : 'none';
     } catch (e) {}
 }
 
-function renderChannelList(containerId, entries, type) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    container.replaceChildren();
-    if (!entries.length) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'font-size:.8rem;color:#6b6b7b;font-style:italic;';
-        empty.textContent = '—';
-        container.appendChild(empty);
-        return;
-    }
-    for (const entry of entries) {
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:#18181b;border:1px solid #2d2d35;border-radius:6px;padding:5px 8px;';
-        const label = document.createElement('div');
-        label.style.cssText = 'font-size:.82rem;min-width:0;overflow:hidden;';
-        const name = entry.name ? `#${entry.name}` : `#${entry.id}`;
-        const guild = entry.guild ? ` — ${entry.guild}` : '';
-        const nameSpan = document.createElement('span');
-        nameSpan.style.cssText = 'color:#efeff1;font-weight:500;';
-        nameSpan.textContent = name;
-        const guildSpan = document.createElement('span');
-        guildSpan.style.cssText = 'color:#6b6b7b;font-size:.75rem;';
-        guildSpan.textContent = guild;
-        label.appendChild(nameSpan);
-        label.appendChild(guildSpan);
-        const btn = document.createElement('button');
-        btn.className = 'secondary-btn';
-        btn.style.cssText = 'font-size:.72rem;padding:2px 7px;color:#eb4a4a;border-color:#eb4a4a;flex-shrink:0;';
-        btn.textContent = '✕ Remove';
-        btn.onclick = () => botRemoveChannel(type, entry.id);
-        row.appendChild(label);
-        row.appendChild(btn);
-        container.appendChild(row);
-    }
-}
-
-
-async function botRemoveChannel(type, channelId) {
-    if (!confirm(`Remove this channel from ${type} notifications?`)) return;
-    try {
-        const res = await fetch(`/api/discord-bot/config/channel/${type}?channel_id=${channelId}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error(await res.text());
-        loadBotChannelConfig();
-    } catch (e) {
-        alert('Error: ' + e.message);
-    }
-}
-
 async function botClearChannel(type) {
-    if (!confirm(`Clear all ${type} notification channels?`)) return;
+    if (!confirm(`Clear the ${type} notification channel?`)) return;
     try {
         const res = await fetch(`/api/discord-bot/config/channel/${type}`, { method: 'DELETE' });
         if (!res.ok) throw new Error(await res.text());
@@ -2361,14 +2341,10 @@ function applyTranslations(t) {
                 'The bot confirms: ✅ Connected',
             ];
             const botCommands = [
-                '<code>/status</code> — current miner status',
-                '<code>/pause</code> / <code>/resume</code> — pause or resume mining',
-                '<code>/campaigns</code> — active drop campaigns',
-                '<code>/drops</code> — last 10 claimed drops',
-                '<code>/accounts</code> — linked Twitch accounts',
-                '<code>/dashboard</code> — post a live-updating embed (updates every 30s)',
-                '<code>/setchannel drops</code> — drop notifications to this channel automatically',
-                '<code>/setchannel logs</code> — log messages to this channel',
+                '<code>/link [url] [code]</code> — connect to your dashboard',
+                '<code>/dashboard</code> — post a live-updating embed with control buttons (pause, campaigns, drops)',
+                '<code>/setchannel drops</code> — send drop notifications to this channel',
+                '<code>/setchannel points</code> — send channel points notifications to this channel',
                 '<code>/unlink</code> — disconnect the bot',
             ];
             helpContent.replaceChildren(
@@ -2389,7 +2365,7 @@ function applyTranslations(t) {
                 makeHelpList('ol', botSetupItems),
                 makeElement('h4', {}, 'Commands'),
                 makeHelpList('ul', botCommands),
-                makeElement('p', {}, null, el => appendTrustedHelpContent(el, '<strong>Note:</strong> The code expires in 10 minutes. Generate a new one if it expires.')),
+                makeElement('p', {}, null, el => appendTrustedHelpContent(el, '<strong>Note:</strong> The pairing code expires in 10 minutes. To rename your profile (shown in bot footer), go to <strong>System → Accounts</strong> and use the ✏️ button.')),
                 makeElement('div', { class: 'help-links' }, '', el =>
                     el.appendChild(makeElement('a', { href: 'https://github.com/SimpliAj/twitchdropsminer', target: '_blank', rel: 'noopener noreferrer' }, t.gui.help.github_repo || 'GitHub Repository'))
                 ),
@@ -2758,10 +2734,49 @@ document.addEventListener('DOMContentLoaded', () => {
                 const row = document.createElement('div');
                 row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color);';
 
+                // Name display / inline edit
                 const nameEl = document.createElement('span');
                 nameEl.textContent = acc.label;
                 nameEl.style.cssText = 'flex:1;font-size:0.88rem;font-weight:500;';
                 row.appendChild(nameEl);
+
+                // Edit pencil button
+                const editBtn = document.createElement('button');
+                editBtn.textContent = '✏️';
+                editBtn.title = 'Rename';
+                editBtn.style.cssText = 'font-size:0.75rem;padding:2px 6px;border-radius:4px;border:1px solid var(--border-color);background:transparent;color:var(--text-secondary);cursor:pointer;';
+                editBtn.addEventListener('click', () => {
+                    // Replace nameEl with inline input
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = acc.label;
+                    input.maxLength = 40;
+                    input.style.cssText = 'flex:1;background:#18181b;border:1px solid var(--accent-color);border-radius:4px;padding:2px 8px;color:var(--text-primary);font-size:0.85rem;outline:none;';
+                    row.replaceChild(input, nameEl);
+                    editBtn.style.display = 'none';
+                    input.focus();
+                    input.select();
+
+                    const save = async () => {
+                        const newLabel = input.value.trim();
+                        if (!newLabel || newLabel === acc.label) { loadAccounts(); return; }
+                        try {
+                            const r = await fetch(`/api/accounts/${encodeURIComponent(acc.label)}`, {
+                                method: 'PATCH',
+                                headers: {'Content-Type':'application/json'},
+                                body: JSON.stringify({new_label: newLabel}),
+                            });
+                            if (!r.ok) throw new Error(await r.text());
+                            loadAccounts();
+                        } catch (e) {
+                            if (statusEl) { statusEl.textContent = 'Error: ' + e.message; statusEl.style.display = 'block'; statusEl.style.color = '#f55'; }
+                            loadAccounts();
+                        }
+                    };
+                    input.addEventListener('blur', save);
+                    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') loadAccounts(); });
+                });
+                row.appendChild(editBtn);
 
                 if (acc.active) {
                     const badge = document.createElement('span');

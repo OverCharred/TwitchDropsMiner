@@ -305,12 +305,24 @@
                         <small id="settings-discord-bot-expires" style="color:#adadb8;font-size:.78rem;">(Expires in 10 min)</small>
                     </div>
                     <div id="bot-channel-config" style="display:none;background:#0e0e10;border:1px solid #3d3d4a;border-radius:8px;padding:12px;margin-bottom:12px;">
-                        <div style="font-size:.8rem;font-weight:600;color:#adadb8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">Notification Channels</div>
-                        <div style="margin-bottom:6px;font-size:.8rem;color:#adadb8;">🎁 Drops</div>
-                        <div id="bot-drops-list" style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px;"></div>
-                        <div style="margin-bottom:6px;font-size:.8rem;color:#adadb8;">💰 Points</div>
-                        <div id="bot-points-list" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;"></div>
-                        <p style="font-size:.75rem;color:#6b6b7b;margin:0;">Use <code>/setchannel</code> in Discord to add channels.</p>
+                        <div style="font-size:.8rem;font-weight:600;color:#adadb8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Notification Channels</div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <div>
+                                    <span style="font-size:.82rem;color:#adadb8;">🎁 Drops: </span>
+                                    <span id="bot-drops-channel" style="font-family:monospace;font-size:.82rem;">—</span>
+                                </div>
+                                <button id="bot-drops-clear-btn" class="secondary-btn" style="display:none;font-size:.75rem;padding:2px 8px;color:#eb4a4a;border-color:#eb4a4a;" onclick="botClearChannel('drops')">Clear</button>
+                            </div>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <div>
+                                    <span style="font-size:.82rem;color:#adadb8;">💰 Points: </span>
+                                    <span id="bot-points-channel" style="font-family:monospace;font-size:.82rem;">—</span>
+                                </div>
+                                <button id="bot-points-clear-btn" class="secondary-btn" style="display:none;font-size:.75rem;padding:2px 8px;color:#eb4a4a;border-color:#eb4a4a;" onclick="botClearChannel('points')">Clear</button>
+                            </div>
+                        </div>
+                        <p style="font-size:.75rem;color:#6b6b7b;margin:8px 0 0;">Use <code>/setchannel</code> in Discord to set channels.</p>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
                         <button id="bot-generate-btn" class="secondary-btn" onclick="botGenerateCode()">Generate code</button>
@@ -570,17 +582,13 @@
                 </ol>
                 <h4>Commands</h4>
                 <ul>
-                    <li><code>/status</code> — current miner status</li>
-                    <li><code>/pause</code> / <code>/resume</code> — pause or resume mining</li>
-                    <li><code>/campaigns</code> — active drop campaigns</li>
-                    <li><code>/drops</code> — last 10 claimed drops</li>
-                    <li><code>/accounts</code> — linked Twitch accounts</li>
-                    <li><code>/dashboard</code> — post a live-updating embed (updates every 30s)</li>
-                    <li><code>/setchannel drops</code> — send drop notifications to this channel automatically</li>
-                    <li><code>/setchannel logs</code> — send log messages to this channel</li>
+                    <li><code>/link &lt;url&gt; &lt;code&gt;</code> — connect to your dashboard</li>
+                    <li><code>/dashboard</code> — post a live-updating embed with control buttons (pause, campaigns, drops)</li>
+                    <li><code>/setchannel drops</code> — send drop notifications to this channel</li>
+                    <li><code>/setchannel points</code> — send channel points notifications to this channel</li>
                     <li><code>/unlink</code> — disconnect the bot</li>
                 </ul>
-                <p><strong>Note:</strong> The code expires in 10 minutes. Generate a new one if it expires.</p>
+                <p><strong>Note:</strong> The pairing code expires in 10 minutes. Generate a new one if it expires. To rename your profile (shown in bot footer), go to <strong>System → Accounts</strong> and use the ✏️ button.</p>
 
                 <div class="help-links">
                     <a href="https://github.com/SimpliAj/twitchdropsminer" target="_blank">GitHub

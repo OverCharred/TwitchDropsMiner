@@ -180,7 +180,7 @@ def json_load(path: Path, defaults: _JSON_T, *, merge: bool = True) -> _JSON_T:
     defaults_dict: JsonType = dict(defaults)
     if path.exists():
         try:
-            with open(path, encoding="utf8") as file:
+            with open(path, encoding="utf-8-sig") as file:  # editors on Windows may add a BOM
                 loaded = json.load(file, object_hook=_deserialize)
             if not isinstance(loaded, dict):
                 raise ValueError(f"{path.name} does not contain a JSON object")

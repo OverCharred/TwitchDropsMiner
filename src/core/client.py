@@ -739,7 +739,12 @@ class Twitch:
                 # remove all ACL channels that already exist from the other set
                 acl_channels.difference_update(new_channels)
                 # use the other set to set them online if possible
-                await self.bulk_check_online(acl_channels)
+                try:
+                    await self.bulk_check_online(acl_channels)
+                except (GQLException, RequestException, aiohttp.ClientError, TimeoutError):
+                    # A campaign starting or ending during a Twitch outage: keep the channels,
+                    # later stream updates set them online.
+                    logger.warning("Channel status is temporarily unavailable from Twitch")
                 # finally, add them as new channels
                 new_channels.update(acl_channels)
                 for game in no_acl:

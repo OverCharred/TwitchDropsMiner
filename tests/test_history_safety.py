@@ -73,3 +73,12 @@ def test_claim_repeated_after_a_restart_is_recorded_once(tmp_path):
         assert not drop_history.claim_recorded("drop-2")
     assert len(json.loads((tmp_path / "drops_history.json").read_text())) == 1
     webhook.assert_called_once()
+
+
+def test_settings_file_with_bom_loads(tmp_path):
+    from src.utils.json_utils import json_load
+
+    path = tmp_path / "settings.json"
+    path.write_text('﻿{"language": "Deutsch"}', encoding="utf-8")
+    assert json_load(path, {"language": "English", "x": 1}) == {"language": "Deutsch", "x": 1}
+    assert path.exists() and not (tmp_path / "settings.json.bad").exists()

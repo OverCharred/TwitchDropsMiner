@@ -2,7 +2,7 @@
 
 import logging
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from src.config.constants import MAX_EXTRA_MINUTES, UNCREDITED_CHANNELS, UNCREDITED_RETRY
 from src.models.campaign import DropsCampaign
@@ -200,3 +200,17 @@ def test_kept_hold_is_bounded_again_and_dropped_after_a_claim():
     claimed = _campaign().timed_drops["drop"]
     claimed.retain_uncredited_state(drop)
     assert claimed._uncredited_until is None and claimed._failed_channels == {}
+
+
+def test_claim_on_its_way_keeps_a_drop_chain_earnable():
+    campaign = _campaign(minutes=60, ids=("a", "b"))
+    a, b = campaign.timed_drops["a"], campaign.timed_drops["b"]
+    b.precondition_drops = ["a"]
+    b.real_current_minutes = 0
+    next_hour = datetime.now(timezone.utc) + timedelta(hours=1)
+    assert not campaign.can_earn_within(next_hour)  # the gap: A done, B still locked
+    assert campaign.claim_opens_next_drop
+    with patch.object(type(a), "auto_claim_enabled", new_callable=PropertyMock, return_value=False):
+        assert not campaign.claim_opens_next_drop  # a held claim won't open B by itself
+    a.is_claimed = True
+    assert not campaign.claim_opens_next_drop and campaign.can_earn_within(next_hour)

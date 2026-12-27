@@ -263,6 +263,26 @@ class DropsCampaign:
             and any(drop._can_earn_within(stamp) for drop in self.drops)
         )
 
+    @property
+    def claim_opens_next_drop(self) -> bool:
+        """A finished drop whose automatic claim is on its way unlocks the next drop.
+        Twitch reports the minutes seconds before the claim event, and in that gap
+        nothing in the campaign looks earnable."""
+        now = datetime.now(timezone.utc)
+        for done in self.drops:
+            if (
+                done.is_claimed or done.claim_blocked or not done.auto_claim_enabled
+                or not done._claim_deliverable or not 0 < done.required_minutes <= done.current_minutes
+            ):
+                continue
+            for nxt in self.drops:
+                if (
+                    done.id in nxt.precondition_drops and not nxt.is_claimed and nxt.ends_at > now
+                    and all(pid == done.id or self.timed_drops[pid].is_claimed for pid in nxt.precondition_drops)
+                ):
+                    return True
+        return False
+
     def bump_minutes(self, channel: Channel) -> None:
         """
         Bump the minute counter for all earnable drops in this campaign.

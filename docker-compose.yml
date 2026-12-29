@@ -1,56 +1,84 @@
+# mkdrops  -> http://<host>:9090  (main: controls all three via Manage Accounts)
+# mkdrops1 -> http://<host>:9091
+# mkdrops2 -> http://<host>:9092
+#
+# TDM_FLEET is the account list shown in the sidebar and in Manage Accounts. It is written to
+# data/instances.json on every container start, so edit it here, not in the dashboard.
+#   base_url      address your browser opens (":9091" = same host, port 9091)
+#   internal_url  address the containers use to reach each other
+
+x-miner: &miner
+  build: .
+  image: twitch-drops-miner:latest
+  # init: proper PID 1 (signal forwarding/zombie reaping) for the
+  # Xvfb/Chromium processes TDM starts for Twitch's integrity token.
+  # stop_grace_period: give it real time to shut down cleanly.
+  # shm_size: Docker's default /dev/shm (64MB) is often too small for
+  # Chromium and causes an unrelated "Aw, Snap!" renderer crash.
+  init: true
+  stop_grace_period: 30s
+  shm_size: 256m
+  restart: unless-stopped
+  command:
+    - sh
+    - -c
+    - printf '%s\n' "$$TDM_FLEET" > /app/data/instances.json && exec python main.py
+
 services:
-  twitch-drops-miner:
-    build: .
-    container_name: twitch-drops-miner
-    image: twitch-drops-miner:latest
-    # init: proper PID 1 (signal forwarding/zombie reaping) for the
-    # Xvfb/Chromium processes TDM starts for Twitch's integrity token.
-    # stop_grace_period: give it real time to shut down cleanly.
-    # shm_size: Docker's default /dev/shm (64MB) is often too small for
-    # Chromium and causes an unrelated "Aw, Snap!" renderer crash.
-    init: true
-    stop_grace_period: 30s
-    shm_size: 256m
+  mkdrops:
+    <<: *miner
+    container_name: mkdrops
     ports:
       - "9090:9090"
     volumes:
-      - ./data:/app/data
-      - ./logs:/app/logs
-    environment:
-      - TDM_PORT=9090
-      - TZ=America/New_York
-    restart: unless-stopped
-
-  twitch-drops-miner-3:
-    build: .
-    container_name: twitch-drops-miner-3
-    image: twitch-drops-miner:latest
-    init: true
-    stop_grace_period: 30s
-    shm_size: 256m
-    ports:
-      - "9092:9092"
-    volumes:
+      # Formerly the 9092 bot (never signed in)
       - ./data-3:/app/data
       - ./logs-3:/app/logs
     environment:
-      - TDM_PORT=9092
-      - TZ=America/New_York
-    restart: unless-stopped
+      TDM_PORT: "9090"
+      TDM_LABEL: mkdrops
+      TZ: America/New_York
+      TDM_FLEET: >-
+        {"instances": [
+        {"n": 1, "port": 9090, "label": "mkdrops"},
+        {"n": 2, "base_url": ":9091", "internal_url": "http://mkdrops1:9091", "label": "mkdrops1"},
+        {"n": 3, "base_url": ":9092", "internal_url": "http://mkdrops2:9092", "label": "mkdrops2"}
+        ]}
 
-  twitch-drops-miner-4:
-    build: .
-    container_name: twitch-drops-miner-4
-    image: twitch-drops-miner:latest
-    init: true
-    stop_grace_period: 30s
-    shm_size: 256m
+  mkdrops1:
+    <<: *miner
+    container_name: mkdrops1
     ports:
-      - "9093:9093"
+      - "9091:9091"
     volumes:
+      # Formerly the 9090 bot: already signed in to Twitch as mkdrops1
+      - ./data:/app/data
+      - ./logs:/app/logs
+    environment:
+      TDM_PORT: "9091"
+      TDM_LABEL: mkdrops1
+      TZ: America/New_York
+      TDM_FLEET: >-
+        {"instances": [
+        {"n": 1, "port": 9091, "label": "mkdrops1"},
+        {"n": 2, "base_url": ":9090", "internal_url": "http://mkdrops:9090", "label": "mkdrops (main)"}
+        ]}
+
+  mkdrops2:
+    <<: *miner
+    container_name: mkdrops2
+    ports:
+      - "9092:9092"
+    volumes:
+      # Formerly the 9093 bot (never signed in)
       - ./data-4:/app/data
       - ./logs-4:/app/logs
     environment:
-      - TDM_PORT=9093
-      - TZ=America/New_York
-    restart: unless-stopped
+      TDM_PORT: "9092"
+      TDM_LABEL: mkdrops2
+      TZ: America/New_York
+      TDM_FLEET: >-
+        {"instances": [
+        {"n": 1, "port": 9092, "label": "mkdrops2"},
+        {"n": 2, "base_url": ":9090", "internal_url": "http://mkdrops:9090", "label": "mkdrops (main)"}
+        ]}

@@ -2522,6 +2522,10 @@ _BULK_EDITABLE_FIELDS = {
 
 
 def _instance_base_url(inst: dict) -> str:
+    # internal_url: address this server uses (e.g. a Docker service name) when it differs from
+    # base_url, the address the browser opens
+    if inst.get("internal_url"):
+        return inst["internal_url"].rstrip("/")
     if inst.get("base_url"):
         return inst["base_url"].rstrip("/")
     return f"http://127.0.0.1:{inst.get('port', 8080)}"

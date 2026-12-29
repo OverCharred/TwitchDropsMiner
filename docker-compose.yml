@@ -1,6 +1,7 @@
 # mkdrops  -> http://<host>:9090  (main: controls all three via Manage Accounts)
 # mkdrops1 -> http://<host>:9091
 # mkdrops2 -> http://<host>:9092
+# tdm-integrity -> internal only, mints Twitch integrity tokens for the fleet
 #
 # TDM_FLEET is the account list shown in the sidebar and in Manage Accounts. It is written to
 # data/instances.json on every container start, so edit it here, not in the dashboard.
@@ -38,12 +39,16 @@ services:
       TDM_PORT: "9090"
       TDM_LABEL: mkdrops
       TZ: America/New_York
+      TDM_INTEGRITY_HELPER_URL: "http://tdm-integrity:8099"
+      TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
         {"instances": [
         {"n": 1, "port": 9090, "label": "mkdrops"},
         {"n": 2, "base_url": ":9091", "internal_url": "http://mkdrops1:9091", "label": "mkdrops1"},
         {"n": 3, "base_url": ":9092", "internal_url": "http://mkdrops2:9092", "label": "mkdrops2"}
         ]}
+    depends_on:
+      - tdm-integrity
 
   mkdrops1:
     <<: *miner
@@ -58,11 +63,15 @@ services:
       TDM_PORT: "9091"
       TDM_LABEL: mkdrops1
       TZ: America/New_York
+      TDM_INTEGRITY_HELPER_URL: "http://tdm-integrity:8099"
+      TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
         {"instances": [
         {"n": 1, "port": 9091, "label": "mkdrops1"},
         {"n": 2, "base_url": ":9090", "internal_url": "http://mkdrops:9090", "label": "mkdrops (main)"}
         ]}
+    depends_on:
+      - tdm-integrity
 
   mkdrops2:
     <<: *miner
@@ -77,8 +86,28 @@ services:
       TDM_PORT: "9092"
       TDM_LABEL: mkdrops2
       TZ: America/New_York
+      TDM_INTEGRITY_HELPER_URL: "http://tdm-integrity:8099"
+      TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
         {"instances": [
         {"n": 1, "port": 9092, "label": "mkdrops2"},
         {"n": 2, "base_url": ":9090", "internal_url": "http://mkdrops:9090", "label": "mkdrops (main)"}
         ]}
+    depends_on:
+      - tdm-integrity
+
+  tdm-integrity:
+    build: .
+    image: twitch-drops-miner:latest
+    container_name: tdm-integrity
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    restart: unless-stopped
+    environment:
+      TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
+      TZ: America/New_York
+    command:
+      - sh
+      - -c
+      - exec xvfb-run -a python -m src.auth.integrity_helper --host 0.0.0.0 --port 8099

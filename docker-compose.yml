@@ -111,7 +111,12 @@ services:
     environment:
       TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TZ: America/New_York
+    # xauth isn't in the image, so skip xvfb-run and launch Xvfb directly
+    # the same way the miner does for its own chromium.
     command:
       - sh
       - -c
-      - exec xvfb-run -a python -m src.auth.integrity_helper --host 0.0.0.0 --port 8099
+      - |
+        Xvfb :99 -screen 0 1280x720x24 -nolisten tcp &
+        export DISPLAY=:99
+        exec python -m src.auth.integrity_helper --host 0.0.0.0 --port 8099

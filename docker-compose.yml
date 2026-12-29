@@ -11,11 +11,6 @@
 x-miner: &miner
   build: .
   image: twitch-drops-miner:latest
-  # init: proper PID 1 (signal forwarding/zombie reaping) for the
-  # Xvfb/Chromium processes TDM starts for Twitch's integrity token.
-  # stop_grace_period: give it real time to shut down cleanly.
-  # shm_size: Docker's default /dev/shm (64MB) is often too small for
-  # Chromium and causes an unrelated "Aw, Snap!" renderer crash.
   init: true
   stop_grace_period: 30s
   shm_size: 256m
@@ -32,13 +27,13 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      # Formerly the 9092 bot (never signed in)
       - ./data-3:/app/data
       - ./logs-3:/app/logs
     environment:
       TDM_PORT: "9090"
       TDM_LABEL: mkdrops
       TZ: America/New_York
+      WEB_PASSWORD: "${WEB_PASSWORD}"
       TDM_INTEGRITY_HELPER_URL: "http://192.168.86.58:8099"
       TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
@@ -56,13 +51,13 @@ services:
     ports:
       - "9091:9091"
     volumes:
-      # Formerly the 9090 bot: already signed in to Twitch as mkdrops1
       - ./data:/app/data
       - ./logs:/app/logs
     environment:
       TDM_PORT: "9091"
       TDM_LABEL: mkdrops1
       TZ: America/New_York
+      WEB_PASSWORD: "${WEB_PASSWORD}"
       TDM_INTEGRITY_HELPER_URL: "http://192.168.86.58:8099"
       TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
@@ -79,13 +74,13 @@ services:
     ports:
       - "9092:9092"
     volumes:
-      # Formerly the 9093 bot (never signed in)
       - ./data-4:/app/data
       - ./logs-4:/app/logs
     environment:
       TDM_PORT: "9092"
       TDM_LABEL: mkdrops2
       TZ: America/New_York
+      WEB_PASSWORD: "${WEB_PASSWORD}"
       TDM_INTEGRITY_HELPER_URL: "http://192.168.86.58:8099"
       TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TDM_FLEET: >-
@@ -105,14 +100,10 @@ services:
     shm_size: 256m
     restart: unless-stopped
     ports:
-      # Published so TDM's LAN check accepts the http:// URL via the host's RFC1918 IP.
-      # Shared-secret key gates access.
       - "8099:8099"
     environment:
       TDM_INTEGRITY_HELPER_KEY: "${TDM_INTEGRITY_HELPER_KEY}"
       TZ: America/New_York
-    # xauth isn't in the image, so skip xvfb-run and launch Xvfb directly
-    # the same way the miner does for its own chromium.
     command:
       - sh
       - -c

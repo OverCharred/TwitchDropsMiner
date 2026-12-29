@@ -21,23 +21,6 @@ services:
       - TZ=America/New_York
     restart: unless-stopped
 
-  twitch-drops-miner-2:
-    build: .
-    container_name: twitch-drops-miner-2
-    image: twitch-drops-miner:latest
-    init: true
-    stop_grace_period: 30s
-    shm_size: 256m
-    ports:
-      - "9091:9091"
-    volumes:
-      - ./data-2:/app/data
-      - ./logs-2:/app/logs
-    environment:
-      - TDM_PORT=9091
-      - TZ=America/New_York
-    restart: unless-stopped
-
   twitch-drops-miner-3:
     build: .
     container_name: twitch-drops-miner-3

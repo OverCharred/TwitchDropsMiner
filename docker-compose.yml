@@ -12,20 +12,62 @@ services:
     stop_grace_period: 30s
     shm_size: 256m
     ports:
-      # To use another port: set TDM_PORT below and change BOTH sides of this
-      # mapping to match, e.g. TDM_PORT=9090 and "9090:9090"
       - "9090:9090"
     volumes:
-      # Mount data directory for persistent storage
       - ./data:/app/data
       - ./logs:/app/logs
     environment:
       - TDM_PORT=9090
-      # Set to your real timezone -- the real-browser login uses it, and a
-      # mismatch (e.g. the UTC default) gets the login page rejected by
-      # Twitch as "not currently supported"
       - TZ=America/New_York
-      # Reached through a domain name (reverse proxy)? Allow its Host header
-      # (comma-separated, no scheme/port). IP and localhost access always works.
-      # - ALLOWED_HOSTS=tdm.example.com
+    restart: unless-stopped
+
+  twitch-drops-miner-2:
+    build: .
+    container_name: twitch-drops-miner-2
+    image: twitch-drops-miner:latest
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    ports:
+      - "9091:9091"
+    volumes:
+      - ./data-2:/app/data
+      - ./logs-2:/app/logs
+    environment:
+      - TDM_PORT=9091
+      - TZ=America/New_York
+    restart: unless-stopped
+
+  twitch-drops-miner-3:
+    build: .
+    container_name: twitch-drops-miner-3
+    image: twitch-drops-miner:latest
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    ports:
+      - "9092:9092"
+    volumes:
+      - ./data-3:/app/data
+      - ./logs-3:/app/logs
+    environment:
+      - TDM_PORT=9092
+      - TZ=America/New_York
+    restart: unless-stopped
+
+  twitch-drops-miner-4:
+    build: .
+    container_name: twitch-drops-miner-4
+    image: twitch-drops-miner:latest
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./data-4:/app/data
+      - ./logs-4:/app/logs
+    environment:
+      - TDM_PORT=9093
+      - TZ=America/New_York
     restart: unless-stopped
